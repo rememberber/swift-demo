@@ -11,6 +11,29 @@ A rich SwiftUI component demo for macOS. It is organized as a searchable gallery
 - Progress, gauges, charts-like visualizations, timelines, canvas drawing
 - Sheets, popovers, alerts, confirmation dialogs
 - Animations, transitions, matched state, accessibility-friendly controls
+- Four environment-driven custom themes with live switching
+- Reusable button, toggle, progress, label, card, and design-token styles
+
+## Themes and custom styles
+
+Use the paint-palette menu in the window toolbar to switch between **Aurora**,
+**Ocean**, **Sunset**, and **Forest**. The selection is saved with `@AppStorage`,
+so it is restored the next time the demo starts. The **Themes & Styles** gallery
+page previews every definition and demonstrates the custom component styles.
+
+Theme values are defined in
+`Sources/SwiftComponentGallery/GalleryTheme.swift` and installed through the
+SwiftUI environment:
+
+```swift
+GalleryRootView()
+    .environment(\.galleryStyle, theme.definition)
+    .tint(theme.definition.accent)
+```
+
+To add another style, add a `GalleryTheme` case and return a
+`GalleryStyleDefinition` for it. Because the enum conforms to `CaseIterable`,
+the toolbar picker and preview gallery include the new theme automatically.
 
 ## Run
 
@@ -19,4 +42,3 @@ swift run
 ```
 
 Or open this folder in Xcode and run the `SwiftComponentGallery` scheme.
-

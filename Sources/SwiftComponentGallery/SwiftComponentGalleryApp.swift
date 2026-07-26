@@ -15,6 +15,7 @@ struct SwiftComponentGalleryApp: App {
 
 enum GallerySection: String, CaseIterable, Identifiable {
     case overview = "Overview"
+    case styles = "Themes & Styles"
     case textMedia = "Text & Media"
     case controls = "Controls"
     case inputs = "Inputs & Forms"
@@ -29,6 +30,7 @@ enum GallerySection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .overview: "sparkles"
+        case .styles: "paintpalette.fill"
         case .textMedia: "textformat.size"
         case .controls: "slider.horizontal.3"
         case .inputs: "keyboard"
@@ -44,6 +46,15 @@ enum GallerySection: String, CaseIterable, Identifiable {
 struct GalleryRootView: View {
     @State private var selection: GallerySection? = .overview
     @State private var query = ""
+    @AppStorage("gallery.selectedTheme") private var selectedThemeID = GalleryTheme.aurora.rawValue
+
+    private var selectedTheme: GalleryTheme {
+        GalleryTheme(rawValue: selectedThemeID) ?? .aurora
+    }
+
+    private var style: GalleryStyleDefinition {
+        selectedTheme.definition
+    }
 
     private var sections: [GallerySection] {
         guard !query.isEmpty else { return GallerySection.allCases }
@@ -71,16 +82,28 @@ struct GalleryRootView: View {
                 }
             }
         } detail: {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    HeaderView(section: selection ?? .overview)
-                    selectedContent
+            ZStack {
+                style.accent
+                    .opacity(style.backgroundTintOpacity)
+                    .ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: style.spacing + 6) {
+                        HeaderView(section: selection ?? .overview)
+                        selectedContent
+                    }
+                    .padding(28)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(28)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(.background)
         }
+        .toolbar {
+            ToolbarItem {
+                ThemePicker(selection: $selectedThemeID)
+            }
+        }
+        .galleryTheme(selectedTheme)
+        .animation(.easeInOut(duration: 0.22), value: selectedThemeID)
     }
 
     @ViewBuilder
@@ -89,6 +112,7 @@ struct GalleryRootView: View {
         case .overview: OverviewShowcase { section in
             selection = section
         }
+        case .styles: ThemeStylesShowcase(selectedThemeID: $selectedThemeID)
         case .textMedia: TextMediaShowcase()
         case .controls: ControlsShowcase()
         case .inputs: InputsFormsShowcase()
@@ -103,15 +127,19 @@ struct GalleryRootView: View {
 
 struct HeaderView: View {
     let section: GallerySection
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: section.symbol)
                 .font(.system(size: 36, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.blue)
+                .foregroundStyle(style.accent)
                 .frame(width: 58, height: 58)
-                .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                .background(
+                    style.accent.opacity(0.11),
+                    in: RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(section.rawValue)
@@ -127,6 +155,7 @@ struct DemoCard<Content: View>: View {
     let title: String
     let subtitle: String
     @ViewBuilder var content: Content
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -140,17 +169,30 @@ struct DemoCard<Content: View>: View {
             Divider()
             content
         }
-        .padding(16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(.quaternary)
+        .padding(style.spacing)
+        .background {
+            RoundedRectangle(cornerRadius: style.cornerRadius)
+                .fill(.regularMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: style.cornerRadius)
+                        .fill(style.accent.opacity(0.035))
+                }
         }
+        .overlay {
+            RoundedRectangle(cornerRadius: style.cornerRadius)
+                .stroke(style.accent.opacity(0.13))
+        }
+        .shadow(
+            color: style.accent.opacity(0.07),
+            radius: style.shadowRadius,
+            y: style.shadowRadius * 0.35
+        )
     }
 }
 
 struct OverviewShowcase: View {
     let onSelect: (GallerySection) -> Void
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 16)], spacing: 16) {
@@ -162,7 +204,7 @@ struct OverviewShowcase: View {
                         HStack {
                             Image(systemName: section.symbol)
                                 .font(.title)
-                                .foregroundStyle(.blue)
+                                .foregroundStyle(style.accent)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .foregroundStyle(.tertiary)
@@ -177,6 +219,7 @@ struct OverviewShowcase: View {
 
 struct TextMediaShowcase: View {
     @State private var useLargeType = false
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         DemoGrid {
@@ -204,7 +247,7 @@ struct TextMediaShowcase: View {
                             .font(.system(size: 48))
                         Image(systemName: "person.3.sequence.fill")
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(.orange, .blue)
+                            .foregroundStyle(style.secondaryAccent, style.accent)
                             .font(.system(size: 48))
                         Image(systemName: "wifi.router")
                             .symbolVariant(.circle.fill)
@@ -223,16 +266,19 @@ struct TextMediaShowcase: View {
                         }
                     }
                     .frame(width: 96, height: 96)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .background(
+                        .thinMaterial,
+                        in: RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                    )
                 }
             }
 
             DemoCard(title: "Labels and badges", subtitle: "Common status language") {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Synced", systemImage: "checkmark.icloud.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(style.success)
                     Label("Needs review", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(style.warning)
                     HStack {
                         Text("Inbox").badge(12)
                         Text("Alerts").badge("new")
@@ -340,7 +386,9 @@ struct InputsFormsShowcase: View {
     @State private var launchDate = Date()
     @State private var reviewDate = Date().addingTimeInterval(60 * 60 * 24 * 7)
     @State private var accent = Color.blue
+    @State private var overridesThemeAccent = false
     @State private var notifications = true
+    @Environment(\.galleryStyle) private var style
 
     enum Field {
         case name
@@ -358,7 +406,7 @@ struct InputsFormsShowcase: View {
                     SecureField("Password", text: $password)
                     LabeledContent("Status") {
                         Label(email.contains("@") ? "Valid" : "Invalid", systemImage: email.contains("@") ? "checkmark.circle" : "xmark.octagon")
-                            .foregroundStyle(email.contains("@") ? .green : .red)
+                            .foregroundStyle(email.contains("@") ? style.success : style.danger)
                     }
                     Button("Focus email") {
                         focusedField = .email
@@ -372,7 +420,10 @@ struct InputsFormsShowcase: View {
                     TextEditor(text: $notes)
                         .font(.body)
                         .frame(minHeight: 140)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                                .stroke(style.accent.opacity(0.2))
+                        }
                     Text("\(notes.count) characters")
                         .foregroundStyle(.secondary)
                 }
@@ -383,10 +434,12 @@ struct InputsFormsShowcase: View {
                     DatePicker("Launch date", selection: $launchDate, displayedComponents: [.date, .hourAndMinute])
                     DatePicker("Review date", selection: $reviewDate, displayedComponents: .date)
                         .datePickerStyle(.graphical)
-                    ColorPicker("Accent", selection: $accent)
+                    Toggle("Override theme accent", isOn: $overridesThemeAccent)
+                    ColorPicker("Local accent", selection: $accent)
+                        .disabled(!overridesThemeAccent)
                     Toggle("Send notifications", isOn: $notifications)
                 }
-                .tint(accent)
+                .tint(overridesThemeAccent ? accent : style.accent)
             }
         }
     }
@@ -444,19 +497,23 @@ struct CollectionsShowcase: View {
 
 struct LayoutShowcase: View {
     let columns = [GridItem(.adaptive(minimum: 110), spacing: 12)]
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         DemoGrid {
             DemoCard(title: "Stacks", subtitle: "HStack, VStack, ZStack alignment") {
                 VStack(spacing: 16) {
                     HStack {
-                        Pill("Leading", .blue)
+                        Pill("Leading", style.accent)
                         Spacer()
-                        Pill("Trailing", .green)
+                        Pill("Trailing", style.success)
                     }
                     ZStack {
-                        RoundedRectangle(cornerRadius: 8).fill(.purple.opacity(0.15))
-                        Circle().fill(.purple.opacity(0.35)).frame(width: 86)
+                        RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                            .fill(style.secondaryAccent.opacity(0.15))
+                        Circle()
+                            .fill(style.secondaryAccent.opacity(0.35))
+                            .frame(width: 86)
                         Text("ZStack").bold()
                     }
                     .frame(height: 130)
@@ -466,8 +523,8 @@ struct LayoutShowcase: View {
             DemoCard(title: "Lazy grids", subtitle: "Adaptive, responsive tiles") {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(0..<12) { index in
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color(hue: Double(index) / 12, saturation: 0.55, brightness: 0.85).gradient)
+                        RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                            .fill(style.palette[index % style.palette.count].gradient)
                             .frame(height: 72)
                             .overlay(Text("#\(index + 1)").bold().foregroundStyle(.white))
                     }
@@ -511,6 +568,7 @@ struct LayoutShowcase: View {
 struct ProgressDataShowcase: View {
     @State private var progress = 0.68
     private let bars: [Double] = [0.32, 0.74, 0.51, 0.9, 0.63, 0.45, 0.82]
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         DemoGrid {
@@ -551,8 +609,8 @@ struct ProgressDataShowcase: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     ForEach(Array(bars.enumerated()), id: \.offset) { index, value in
                         VStack {
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(index == 3 ? .orange : .blue)
+                            RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                                .fill(index == 3 ? style.secondaryAccent : style.accent)
                                 .frame(width: 32, height: max(18, value * 150))
                             Text("D\(index + 1)")
                                 .font(.caption)
@@ -568,19 +626,27 @@ struct ProgressDataShowcase: View {
 
 struct CanvasMotionShowcase: View {
     @State private var animate = false
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
         DemoGrid {
             DemoCard(title: "Canvas", subtitle: "Immediate-mode drawing") {
                 Canvas { context, size in
                     let rect = CGRect(origin: .zero, size: size).insetBy(dx: 12, dy: 12)
-                    context.stroke(Path(roundedRect: rect, cornerRadius: 16), with: .color(.blue), lineWidth: 3)
+                    context.stroke(
+                        Path(roundedRect: rect, cornerRadius: style.cornerRadius),
+                        with: .color(style.accent),
+                        lineWidth: 3
+                    )
                     for index in 0..<8 {
                         let fraction = Double(index) / 8
                         let x = rect.minX + rect.width * fraction
                         let y = rect.midY + sin(fraction * .pi * 2) * 42
                         let dot = CGRect(x: x, y: y, width: 18, height: 18)
-                        context.fill(Path(ellipseIn: dot), with: .color(.orange))
+                        context.fill(
+                            Path(ellipseIn: dot),
+                            with: .color(style.secondaryAccent)
+                        )
                     }
                 }
                 .frame(height: 220)
@@ -594,7 +660,10 @@ struct CanvasMotionShowcase: View {
                         Circle().stroke(.quaternary, lineWidth: 16)
                         Circle()
                             .trim(from: 0, to: 0.72)
-                            .stroke(.green, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                            .stroke(
+                                style.success,
+                                style: StrokeStyle(lineWidth: 16, lineCap: .round)
+                            )
                             .rotationEffect(angle)
                         Text(timeline.date, style: .time)
                             .font(.title3.monospacedDigit())
@@ -611,8 +680,8 @@ struct CanvasMotionShowcase: View {
                         }
                     }
                     HStack {
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(.pink.gradient)
+                        RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                            .fill(style.secondaryAccent.gradient)
                             .frame(width: animate ? 180 : 70, height: 70)
                         if animate {
                             Label("Inserted", systemImage: "sparkle")
@@ -718,9 +787,20 @@ struct SheetExampleView: View {
 
 struct DemoGrid<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.galleryStyle) private var style
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
+        LazyVGrid(
+            columns: [
+                GridItem(
+                    .adaptive(minimum: 360),
+                    spacing: style.spacing,
+                    alignment: .top
+                )
+            ],
+            alignment: .leading,
+            spacing: style.spacing
+        ) {
             content
         }
     }

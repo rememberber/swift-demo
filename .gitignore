@@ -60,3 +60,8 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+/.idea/.gitignore
+/.idea/misc.xml
+/.idea/modules.xml
+/.idea/swift-demo.iml
+/.idea/vcs.xml
