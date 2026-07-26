@@ -1,5 +1,11 @@
 import SwiftUI
 
+enum GallerySurfaceTreatment {
+    case soft
+    case crisp
+    case tactile
+}
+
 /// Semantic design tokens consumed by the gallery and its custom component styles.
 ///
 /// Components depend on this value through `EnvironmentValues.galleryStyle`, so a
@@ -19,9 +25,87 @@ struct GalleryStyleDefinition {
     let fontDesign: Font.Design
     let shadowRadius: CGFloat
     let backgroundTintOpacity: Double
+    let surfaceTreatment: GallerySurfaceTreatment
 
     var palette: [Color] {
         [accent, secondaryAccent, success, warning]
+    }
+
+    var surfaceTint: Color {
+        surfaceTreatment == .tactile
+            ? Color(red: 0.30, green: 0.29, blue: 0.28)
+            : accent
+    }
+
+    var backgroundTint: Color {
+        surfaceTreatment == .tactile ? surfaceTint : accent
+    }
+
+    var surfaceTintOpacity: Double {
+        switch surfaceTreatment {
+        case .soft: 0.035
+        case .crisp: 0.02
+        case .tactile: 0.12
+        }
+    }
+
+    var surfaceBorder: Color {
+        surfaceTreatment == .tactile ? .black : accent
+    }
+
+    var surfaceBorderOpacity: Double {
+        switch surfaceTreatment {
+        case .soft: 0.13
+        case .crisp: 0.18
+        case .tactile: 0.34
+        }
+    }
+
+    var surfaceHighlightOpacity: Double {
+        switch surfaceTreatment {
+        case .soft: 0.18
+        case .crisp: 0.11
+        case .tactile: 0.48
+        }
+    }
+
+    var surfaceShadowOpacity: Double {
+        switch surfaceTreatment {
+        case .soft: 0.07
+        case .crisp: 0.05
+        case .tactile: 0.19
+        }
+    }
+
+    var controlGradient: LinearGradient {
+        let colors: [Color]
+        switch surfaceTreatment {
+        case .soft, .crisp:
+            colors = [accent.opacity(0.82), accent]
+        case .tactile:
+            colors = [
+                accent.opacity(0.78),
+                accent,
+                secondaryAccent.opacity(0.96)
+            ]
+        }
+        return LinearGradient(
+            colors: colors,
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    var bevelGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                .white.opacity(surfaceHighlightOpacity),
+                .clear,
+                .black.opacity(surfaceShadowOpacity)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
 
@@ -32,6 +116,7 @@ enum GalleryTheme: String, CaseIterable, Identifiable {
     case ocean
     case sunset
     case forest
+    case smartisan
 
     var id: String { rawValue }
 
@@ -52,7 +137,8 @@ enum GalleryTheme: String, CaseIterable, Identifiable {
                 spacing: 18,
                 fontDesign: .rounded,
                 shadowRadius: 14,
-                backgroundTintOpacity: 0.065
+                backgroundTintOpacity: 0.065,
+                surfaceTreatment: .soft
             )
         case .ocean:
             GalleryStyleDefinition(
@@ -69,7 +155,8 @@ enum GalleryTheme: String, CaseIterable, Identifiable {
                 spacing: 16,
                 fontDesign: .default,
                 shadowRadius: 9,
-                backgroundTintOpacity: 0.045
+                backgroundTintOpacity: 0.045,
+                surfaceTreatment: .crisp
             )
         case .sunset:
             GalleryStyleDefinition(
@@ -86,7 +173,8 @@ enum GalleryTheme: String, CaseIterable, Identifiable {
                 spacing: 20,
                 fontDesign: .rounded,
                 shadowRadius: 18,
-                backgroundTintOpacity: 0.07
+                backgroundTintOpacity: 0.07,
+                surfaceTreatment: .soft
             )
         case .forest:
             GalleryStyleDefinition(
@@ -103,7 +191,26 @@ enum GalleryTheme: String, CaseIterable, Identifiable {
                 spacing: 12,
                 fontDesign: .serif,
                 shadowRadius: 6,
-                backgroundTintOpacity: 0.05
+                backgroundTintOpacity: 0.05,
+                surfaceTreatment: .crisp
+            )
+        case .smartisan:
+            GalleryStyleDefinition(
+                name: "Smartisan OS",
+                summary: "Tactile graphite surfaces with signature hammer-red details",
+                symbol: "hammer.fill",
+                accent: Color(red: 0.69, green: 0.16, blue: 0.18),
+                secondaryAccent: Color(red: 0.38, green: 0.07, blue: 0.08),
+                success: Color(red: 0.28, green: 0.48, blue: 0.30),
+                warning: Color(red: 0.72, green: 0.47, blue: 0.18),
+                danger: Color(red: 0.76, green: 0.12, blue: 0.14),
+                cornerRadius: 9,
+                controlCornerRadius: 6,
+                spacing: 14,
+                fontDesign: .default,
+                shadowRadius: 8,
+                backgroundTintOpacity: 0.035,
+                surfaceTreatment: .tactile
             )
         }
     }
@@ -140,11 +247,16 @@ struct GalleryPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
             .background(
-                style.accent.gradient,
+                style.controlGradient,
                 in: RoundedRectangle(cornerRadius: style.controlCornerRadius)
             )
+            .overlay {
+                RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                    .stroke(style.bevelGradient)
+            }
             .shadow(
-                color: style.accent.opacity(configuration.isPressed ? 0.08 : 0.22),
+                color: (style.surfaceTreatment == .tactile ? Color.black : style.accent)
+                    .opacity(configuration.isPressed ? 0.08 : 0.22),
                 radius: configuration.isPressed ? 2 : 7,
                 y: configuration.isPressed ? 1 : 4
             )
@@ -168,6 +280,12 @@ struct GallerySecondaryButtonStyle: ButtonStyle {
             )
             .overlay {
                 RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                    .fill(style.bevelGradient)
+                    .mask {
+                        RoundedRectangle(cornerRadius: style.controlCornerRadius)
+                            .stroke(lineWidth: 1)
+                    }
+                RoundedRectangle(cornerRadius: style.controlCornerRadius)
                     .stroke(style.accent.opacity(0.28))
             }
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -189,6 +307,10 @@ struct GallerySwitchToggleStyle: ToggleStyle {
                 Capsule()
                     .fill(configuration.isOn ? style.accent : Color.secondary.opacity(0.22))
                     .frame(width: 46, height: 26)
+                    .overlay {
+                        Capsule()
+                            .stroke(style.bevelGradient)
+                    }
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Circle()
                             .fill(.white)

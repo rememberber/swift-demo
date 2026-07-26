@@ -135,6 +135,7 @@ struct ThemeStylesShowcase: View {
                             tokenRow("Control radius", "\(Int(style.controlCornerRadius)) pt")
                             tokenRow("Base spacing", "\(Int(style.spacing)) pt")
                             tokenRow("Font design", fontDesignName)
+                            tokenRow("Surface", surfaceTreatmentName)
                         }
                     }
                 }
@@ -182,6 +183,14 @@ struct ThemeStylesShowcase: View {
         @unknown default: "Custom"
         }
     }
+
+    private var surfaceTreatmentName: String {
+        switch style.surfaceTreatment {
+        case .soft: "Soft"
+        case .crisp: "Crisp"
+        case .tactile: "Tactile"
+        }
+    }
 }
 
 private struct ThemePreviewCard: View {
@@ -225,15 +234,24 @@ private struct ThemePreviewCard: View {
             .padding(15)
             .frame(maxWidth: .infinity, minHeight: 142, alignment: .leading)
             .background(
-                style.accent.opacity(isSelected ? 0.13 : 0.055),
+                style.surfaceTint.opacity(
+                    isSelected
+                        ? max(style.surfaceTintOpacity, 0.13)
+                        : max(style.surfaceTintOpacity * 0.7, 0.055)
+                ),
                 in: RoundedRectangle(cornerRadius: style.cornerRadius)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: style.cornerRadius)
                     .stroke(
-                        isSelected ? style.accent : style.accent.opacity(0.15),
+                        isSelected
+                            ? style.accent
+                            : style.surfaceBorder.opacity(style.surfaceBorderOpacity),
                         lineWidth: isSelected ? 2 : 1
                     )
+                RoundedRectangle(cornerRadius: style.cornerRadius)
+                    .inset(by: isSelected ? 2 : 1)
+                    .stroke(style.bevelGradient)
             }
             .contentShape(RoundedRectangle(cornerRadius: style.cornerRadius))
         }

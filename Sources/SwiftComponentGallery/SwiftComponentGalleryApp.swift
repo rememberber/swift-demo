@@ -83,7 +83,7 @@ struct GalleryRootView: View {
             }
         } detail: {
             ZStack {
-                style.accent
+                style.backgroundTint
                     .opacity(style.backgroundTintOpacity)
                     .ignoresSafeArea()
 
@@ -175,15 +175,19 @@ struct DemoCard<Content: View>: View {
                 .fill(.regularMaterial)
                 .overlay {
                     RoundedRectangle(cornerRadius: style.cornerRadius)
-                        .fill(style.accent.opacity(0.035))
+                        .fill(style.surfaceTint.opacity(style.surfaceTintOpacity))
                 }
         }
         .overlay {
             RoundedRectangle(cornerRadius: style.cornerRadius)
-                .stroke(style.accent.opacity(0.13))
+                .stroke(style.surfaceBorder.opacity(style.surfaceBorderOpacity))
+            RoundedRectangle(cornerRadius: style.cornerRadius)
+                .inset(by: 1)
+                .stroke(style.bevelGradient)
         }
         .shadow(
-            color: style.accent.opacity(0.07),
+            color: (style.surfaceTreatment == .tactile ? Color.black : style.accent)
+                .opacity(style.surfaceShadowOpacity),
             radius: style.shadowRadius,
             y: style.shadowRadius * 0.35
         )
